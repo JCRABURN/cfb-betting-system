@@ -1385,3 +1385,32 @@ resolve differently, both week 13 games joined, and the week 13 top 5 did not ch
 
 **Not repaired:** earlier rows keep their NULL `game_id`, so past pool games involving these two schools
 (17 in weeks 2-12) are still missing from the stale-number record. Backfilling them would change that record.
+
+## 43. Neutral-site games did not join to odds; Week 14 slate (2026-12-02)
+
+**The gap.** The Odds API and CFBD can disagree on which team is "home" at a neutral site. Week 14's Indiana vs
+UCLA (Lucas Oil Stadium): the Odds API listed Indiana home, CFBD listed UCLA. `find_game_id()` only matched the
+exact home/away pair, so every odds row for that game was stored with a NULL `game_id`. The game then had no
+market line: no model pick (card: `no_line`), no stale-number signal, no top-5 candidate. Conference
+championship week is mostly neutral-site games, so this matters most exactly when it happened.
+
+**Fix.** `fetch_odds.match_game_either_orientation()` tries the feed's order, then the reverse. On a reversed
+match, the row is stored in CFBD's orientation: `home_team`/`away_team` follow CFBD, `home_spread` is CFBD's
+home team's spread (that team's own outcome from each book, or the sign-flipped other side if a book listed only
+one), the consensus spread is negated, and totals are unchanged. In plain terms: "Indiana -14.2 at home" and
+"UCLA +14.2 at home" are the same bet, and the database now always writes it the second way because the rest of
+the project keys off CFBD's home team. The run prints how many games were joined this way.
+
+`find_game_id()` itself is unchanged and still exact: the pool-slate and pool-pick ingesters use it, and a pool
+sheet with home/away reversed is a data error to surface, not to absorb silently.
+
+Verified by replaying the saved Week 14 odds response on a scratch copy: 0 NULL `game_id` rows (was 1 game), and
+the Indiana/UCLA rows equal what had been attached by hand for the Week 14 report (UCLA +14.2 consensus; 14.0,
+14.0, 14.5 by book; total 38.5). Three tests cover the match, the sign flip and the one-sided book.
+
+**Not repaired:** rows already stored with a NULL `game_id` stay that way. For Week 14 that is harmless: the
+next midweek pull writes joined rows and every reader takes the latest line.
+
+**Week 14 slate.** `data/pool_picks/raw/week_14_2026_splashsports_slate.csv`, 11 games, read from the blank
+Splash print (provenance in `PROVENANCE.md`). Alabama A&M @ Prairie View A&M is FCS and will not match a CFBD
+game (the ingester reports it as unmatched and stores the other 10).

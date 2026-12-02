@@ -1,0 +1,12 @@
+away_team,home_team,away_spread,home_spread,total,source
+Jacksonville State,Liberty,+13.5,-13.5,51.5,"SplashSports pick-page PDF (blank print, Week 14.pdf), tools/splash_pdf/parse_blank_slate.py layout, read from PDF text"
+Louisiana Tech,Georgia Southern,+2.5,-2.5,53.5,"SplashSports pick-page PDF (blank print, Week 14.pdf), tools/splash_pdf/parse_blank_slate.py layout, read from PDF text"
+San Diego State,Boise State,+16.5,-16.5,57.5,"SplashSports pick-page PDF (blank print, Week 14.pdf), tools/splash_pdf/parse_blank_slate.py layout, read from PDF text"
+Texas Tech,Utah,+2.5,-2.5,61.5,"SplashSports pick-page PDF (blank print, Week 14.pdf), tools/splash_pdf/parse_blank_slate.py layout, read from PDF text"
+North Dakota State,New Mexico,+6.5,-6.5,39.5,"SplashSports pick-page PDF (blank print, Week 14.pdf), tools/splash_pdf/parse_blank_slate.py layout, read from PDF text"
+Toledo,Buffalo,-7.5,+7.5,49.5,"SplashSports pick-page PDF (blank print, Week 14.pdf), tools/splash_pdf/parse_blank_slate.py layout, read from PDF text"
+Wake Forest,Miami (FL),+3.5,-3.5,58.5,"SplashSports pick-page PDF (blank print, Week 14.pdf), tools/splash_pdf/parse_blank_slate.py layout, read from PDF text"
+Alabama A&M,Prairie View A&M,+1.5,-1.5,49.5,"SplashSports pick-page PDF (blank print, Week 14.pdf), tools/splash_pdf/parse_blank_slate.py layout, read from PDF text"
+Texas,Georgia,+9.5,-9.5,44.5,"SplashSports pick-page PDF (blank print, Week 14.pdf), tools/splash_pdf/parse_blank_slate.py layout, read from PDF text"
+North Texas,UTSA,+7.5,-7.5,54.5,"SplashSports pick-page PDF (blank print, Week 14.pdf), tools/splash_pdf/parse_blank_slate.py layout, read from PDF text"
+Indiana,UCLA,-14.5,+14.5,38.5,"SplashSports pick-page PDF (blank print, Week 14.pdf), tools/splash_pdf/parse_blank_slate.py layout, read from PDF text"

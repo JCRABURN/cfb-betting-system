@@ -129,3 +129,58 @@ def test_week_8_to_10_slate_aliases():
     assert fo.resolve_school_name(schools, "Miami Hurricanes") == "Miami"
     assert fo.resolve_school_name(schools, "Connecticut") == "UConn"
     assert fo.resolve_school_name(schools, "Connecticut Huskies") == "UConn"
+
+
+# --- Neutral-site orientation (2026-12-02) -----------------------------------
+# Week 14 2026: the Odds API listed Indiana as home vs UCLA at Lucas Oil
+# Stadium while CFBD listed UCLA as home, so the exact-orientation join stored
+# every row with game_id NULL and the game got no line, signal, or model pick.
+
+def _seed_reversed_game(temp_db):
+    """CFBD has Beta at home; the Odds API payload (_raw_game) has Alpha at home."""
+    conn = temp_db.get_connection()
+    conn.execute(
+        "INSERT INTO games (game_id, season, week, home_team, away_team, neutral_site) "
+        "VALUES (8, 2026, 7, 'Beta', 'Alpha', 1)"
+    )
+    conn.commit()
+    conn.close()
+
+
+def test_match_game_either_orientation(temp_db):
+    _seed_game(temp_db)          # Alpha home (game 7)
+    _seed_reversed_game(temp_db)  # Beta home (game 8) -- same week, distinct pair order
+    conn = temp_db.get_connection()
+    try:
+        assert fo.match_game_either_orientation(conn, 7, 2026, "Alpha", "Beta") == (7, False)
+        conn.execute("DELETE FROM games WHERE game_id = 7")
+        assert fo.match_game_either_orientation(conn, 7, 2026, "Alpha", "Beta") == (8, True)
+        assert fo.match_game_either_orientation(conn, 7, 2026, "Alpha", "Gamma") == (None, False)
+        # find_game_id itself stays exact (pool-slate callers rely on that)
+        assert fo.find_game_id(conn, 7, 2026, "Alpha", "Beta") is None
+    finally:
+        conn.close()
+
+
+def test_persist_reversed_orientation_joins_and_flips_spread(temp_db):
+    _seed_reversed_game(temp_db)
+    fo.persist_lines_to_db([_processed(_raw_game())], 7, 2026, "current")
+
+    conn = temp_db.get_connection()
+    rows = {r[0]: r[1:] for r in conn.execute(
+        "SELECT book, home_team, away_team, home_spread, total, home_moneyline "
+        "FROM betting_lines WHERE game_id = 8")}
+    nulls = conn.execute("SELECT COUNT(*) FROM betting_lines WHERE game_id IS NULL").fetchone()[0]
+    conn.close()
+    assert nulls == 0
+    # Alpha -3 in the feed == Beta (CFBD home) +3; stored in CFBD's orientation
+    assert rows["draftkings"] == ("Beta", "Alpha", 3.0, 51.5, -110)
+    assert rows["consensus"] == ("Beta", "Alpha", 3.0, 52.0, None)
+    assert rows["fanduel"] == ("Beta", "Alpha", None, 52.5, None)   # totals don't depend on side
+
+
+def test_side_spread_derives_missing_side_by_sign_flip():
+    sides = {"Alpha": {"spread": -3.0, "juice": -110}}
+    assert fo._side_spread(sides, "Alpha", "Beta") == {"spread": -3.0, "juice": -110}
+    assert fo._side_spread(sides, "Beta", "Alpha") == {"spread": 3.0, "juice": None}
+    assert fo._side_spread({}, "Beta", "Alpha") == {}

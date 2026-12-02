@@ -57,3 +57,12 @@ Text was extracted with pdfjs 5.6 (text only), not `extract.js`, whose pdfjs 3 p
 Checks: 69 games (matching the page-by-page count), 0 parse problems, rows reviewed against the PDF's text.
 On a scratch copy all 69 games matched CFBD games; against a 2026-11-25 market pull, no spread or total on the
 games with a market line differed by more than 3.0 points.
+
+# Provenance: Week 14 slate (added 2026-12-02)
+
+`week_14_2026_splashsports_slate.csv` was read from the user's Splash pick-page PDF printed 2026-12-01 3:30 PM
+("Week 14 · Entry 1", blank: no picks marked). It is short (11 games, 2 pages), so it was transcribed from the
+PDF's text layer directly rather than through `parse_blank_slate.py`, into the same columns. Checks: 11 games
+(5 Friday, 6 Saturday), every away spread is the exact opposite of its home spread, Over and Under agree on every
+game, and each row was compared with the rendered page. On a scratch copy 10 of 11 games matched CFBD games; the
+11th, Alabama A&M @ Prairie View A&M, is an FCS game and does not.

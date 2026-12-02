@@ -348,6 +348,37 @@ def find_game_id(conn, week, year, home, away):
     return row[0] if row else None
 
 
+def match_game_either_orientation(conn, week, year, home, away):
+    """(game_id, swapped). Tries the Odds API's home/away first, then the
+    reverse. Added 2026-12-02: at a neutral site the two feeds can disagree on
+    which team is "home" (Week 14 2026, Indiana vs UCLA at Lucas Oil Stadium:
+    the Odds API had Indiana home, CFBD had UCLA), and the exact-orientation
+    join left that game with no line at all. swapped=True means the caller
+    must store the row in CFBD's orientation and flip the spread's sign.
+    Kept separate from find_game_id(), whose pool-slate callers must keep
+    matching exactly (a pool sheet with home/away reversed is a data error
+    to surface, not to absorb)."""
+    game_id = find_game_id(conn, week, year, home, away)
+    if game_id is not None:
+        return game_id, False
+    game_id = find_game_id(conn, week, year, away, home)
+    if game_id is not None:
+        return game_id, True
+    return None, False
+
+
+def _side_spread(book_sides, team, other_team):
+    """{'spread', 'juice'} for `team` in one book's spread outcomes. If only
+    the other team's outcome is present, derive the spread by sign flip
+    (juice unknown). Empty dict if the book has no spread for this game."""
+    if team in book_sides:
+        return book_sides[team]
+    other = book_sides.get(other_team)
+    if other and other.get("spread") is not None:
+        return {"spread": -other["spread"], "juice": None}
+    return {}
+
+
 def persist_lines_to_db(games_list, week, year, line_type):
     """Write one betting_lines row per book (plus a synthetic 'consensus' row) per game.
 
@@ -362,6 +393,7 @@ def persist_lines_to_db(games_list, week, year, line_type):
     conn = db.get_connection()
     rows_added = 0
     unmatched = 0
+    swapped_count = 0
     skipped_in_play = 0
     schools = load_school_names(conn)
     if not schools:
@@ -376,15 +408,25 @@ def persist_lines_to_db(games_list, week, year, line_type):
             raw_away = game.get("away_team")
             home = resolve_school_name(schools, raw_home)
             away = resolve_school_name(schools, raw_away)
-            game_id = find_game_id(conn, week, year, home, away)
+            game_id, swapped = match_game_either_orientation(conn, week, year, home, away)
+            consensus_spread = game.get("consensus_home_spread")
+            # The team whose spread goes in home_spread: the Odds API's home,
+            # or its away team when CFBD has the two the other way round.
+            raw_cfbd_home, raw_cfbd_away = raw_home, raw_away
             if game_id is None:
                 unmatched += 1
+            elif swapped:
+                swapped_count += 1
+                home, away = away, home
+                raw_cfbd_home, raw_cfbd_away = raw_away, raw_home
+                if consensus_spread is not None:
+                    consensus_spread = -consensus_spread
 
             spread_books = game.get("books", {})
             total_books = game.get("totals", {}) or {}
             for book in list(spread_books) + [b for b in total_books if b not in spread_books]:
                 # sides is keyed by the odds API's own (mascot-suffixed) team names
-                home_side = spread_books.get(book, {}).get(raw_home, {})
+                home_side = _side_spread(spread_books.get(book, {}), raw_cfbd_home, raw_cfbd_away)
                 conn.execute(
                     """
                     INSERT INTO betting_lines (
@@ -407,7 +449,7 @@ def persist_lines_to_db(games_list, week, year, line_type):
                     home_spread, total, line_type, source, fetched_at
                 ) VALUES (?, ?, ?, ?, ?, 'consensus', ?, ?, ?, 'the_odds_api', ?)
                 """,
-                (game_id, year, week, home, away, game.get("consensus_home_spread"),
+                (game_id, year, week, home, away, consensus_spread,
                  game.get("consensus_total"), line_type, now),
             )
             rows_added += 1
@@ -418,6 +460,9 @@ def persist_lines_to_db(games_list, week, year, line_type):
 
     if skipped_in_play:
         print(f"Skipped {skipped_in_play} game(s) already in play -- no pre-game line to store.")
+    if swapped_count:
+        print(f"Joined {swapped_count} game(s) whose home/away is reversed versus CFBD (neutral site); "
+              f"stored in CFBD's orientation with the spread sign flipped.")
     if unmatched:
         print(f"WARNING: {unmatched}/{len(games_list)} games had no matching CFBD game_id "
               f"(team-name join failed even after school-name resolution) — betting_lines "
